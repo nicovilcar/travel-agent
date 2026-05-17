@@ -1,0 +1,871 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Travel Agent</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f4f5f0;
+        --panel: #ffffff;
+        --ink: #18211d;
+        --muted: #66736d;
+        --line: #d9e0d9;
+        --accent: #087f73;
+        --accent-strong: #075f57;
+        --accent-soft: #d9f4ef;
+        --lime: #c7ea46;
+        --blue: #2f5f98;
+        --warn: #9f3a14;
+        --warn-bg: #fff3e8;
+        --shadow: 0 22px 60px rgba(25, 39, 32, 0.16);
+        --soft-shadow: 0 10px 28px rgba(25, 39, 32, 0.08);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background:
+          linear-gradient(135deg, rgba(8, 127, 115, 0.14), transparent 38%),
+          radial-gradient(circle at 88% 8%, rgba(199, 234, 70, 0.22), transparent 26%),
+          var(--bg);
+        color: var(--ink);
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: -2;
+        background-image:
+          linear-gradient(120deg, rgba(8, 26, 23, 0.35), rgba(244, 245, 240, 0.72)),
+          var(--destination-image, none);
+        background-position: center;
+        background-size: cover;
+        opacity: var(--destination-opacity, 0);
+        transition: opacity 500ms ease;
+      }
+
+      body::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        background:
+          linear-gradient(180deg, rgba(246, 247, 242, 0.82), rgba(246, 247, 242, 0.96) 58%),
+          radial-gradient(circle at 18% 12%, rgba(8, 127, 115, 0.14), transparent 28%),
+          linear-gradient(135deg, rgba(47, 95, 152, 0.1), transparent 52%);
+        pointer-events: none;
+      }
+
+      body.has-destination-image {
+        --destination-opacity: 1;
+      }
+
+      header {
+        padding: 22px clamp(18px, 4vw, 56px) 10px;
+      }
+
+      .topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 18px;
+        max-width: 1240px;
+        margin: 0 auto;
+        padding: 12px 14px;
+        border: 1px solid rgba(217, 224, 217, 0.72);
+        border-radius: 8px;
+        background: rgba(255, 255, 255, 0.62);
+        backdrop-filter: blur(18px);
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-weight: 800;
+        letter-spacing: 0;
+      }
+
+      .mark {
+        display: grid;
+        width: 40px;
+        height: 40px;
+        place-items: center;
+        border-radius: 8px;
+        background: linear-gradient(135deg, var(--accent), #0a9b86);
+        color: white;
+        font-weight: 900;
+        box-shadow: 0 10px 22px rgba(8, 127, 115, 0.24);
+      }
+
+      .docs-link {
+        color: var(--ink);
+        font-size: 14px;
+        font-weight: 700;
+        text-decoration: none;
+        padding: 9px 12px;
+        border: 1px solid rgba(8, 127, 115, 0.16);
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.55);
+      }
+
+      main {
+        display: grid;
+        grid-template-columns: minmax(330px, 420px) minmax(0, 1fr);
+        gap: 26px;
+        max-width: 1240px;
+        margin: 0 auto;
+        padding: 22px clamp(18px, 4vw, 56px) 56px;
+      }
+
+      .intro {
+        margin-bottom: 22px;
+      }
+
+      .destination-hero {
+        display: none;
+        min-height: 240px;
+        margin-bottom: 18px;
+        overflow: hidden;
+        border: 1px solid rgba(255, 255, 255, 0.62);
+        border-radius: 8px;
+        background:
+          linear-gradient(180deg, rgba(13, 24, 22, 0.02), rgba(13, 24, 22, 0.18)),
+          var(--destination-image, none);
+        background-position: center;
+        background-size: cover;
+        box-shadow: var(--shadow);
+      }
+
+      body.has-destination-image .destination-hero {
+        display: flex;
+        align-items: flex-end;
+      }
+
+      h1 {
+        max-width: 780px;
+        margin: 0 0 10px;
+        font-size: clamp(36px, 5vw, 62px);
+        line-height: 1;
+        letter-spacing: 0;
+      }
+
+      .intro p {
+        max-width: 620px;
+        margin: 0;
+        color: var(--muted);
+        font-size: 16px;
+        line-height: 1.55;
+      }
+
+      .panel {
+        background: rgba(255, 255, 255, 0.86);
+        backdrop-filter: blur(20px);
+        border: 1px solid rgba(217, 224, 217, 0.88);
+        border-radius: 8px;
+        box-shadow: var(--shadow);
+      }
+
+      form {
+        position: sticky;
+        top: 16px;
+        padding: 24px;
+      }
+
+      .field {
+        display: grid;
+        gap: 8px;
+        margin-bottom: 16px;
+      }
+
+      label {
+        color: #34413a;
+        font-size: 12px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+
+      input {
+        width: 100%;
+        min-height: 48px;
+        border: 1px solid #cdd8d0;
+        border-radius: 7px;
+        background: rgba(251, 252, 249, 0.92);
+        color: var(--ink);
+        font: inherit;
+        padding: 11px 13px;
+        outline: none;
+      }
+
+      input:focus {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.16);
+      }
+
+      .grid-2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+      }
+
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .chip {
+        position: relative;
+      }
+
+      .chip input {
+        position: absolute;
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      .chip span {
+        display: inline-flex;
+        align-items: center;
+        min-height: 36px;
+        border: 1px solid #cfd7cb;
+        border-radius: 999px;
+        padding: 8px 13px;
+        color: #344039;
+        background: rgba(251, 252, 249, 0.9);
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: transform 160ms ease, border-color 160ms ease, background 160ms ease;
+      }
+
+      .chip input:checked + span {
+        border-color: var(--accent);
+        background: var(--accent-soft);
+        color: var(--accent-strong);
+      }
+
+      .chip span:hover {
+        transform: translateY(-1px);
+      }
+
+      button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        min-height: 48px;
+        border: 0;
+        border-radius: 7px;
+        background: linear-gradient(135deg, var(--accent), #0a9b86);
+        color: #fff;
+        font: inherit;
+        font-weight: 900;
+        cursor: pointer;
+        box-shadow: 0 14px 24px rgba(8, 127, 115, 0.24);
+        transition: transform 160ms ease, box-shadow 160ms ease, background 160ms ease;
+      }
+
+      button:hover {
+        background: var(--accent-strong);
+        box-shadow: 0 16px 28px rgba(8, 127, 115, 0.3);
+        transform: translateY(-1px);
+      }
+
+      button:disabled {
+        cursor: wait;
+        opacity: 0.7;
+      }
+
+      .results {
+        display: grid;
+        gap: 18px;
+      }
+
+      .empty {
+        min-height: 440px;
+        display: grid;
+        place-items: center;
+        padding: 34px;
+        text-align: center;
+      }
+
+      .empty h2,
+      .card h2 {
+        margin: 0 0 8px;
+        font-size: 22px;
+        letter-spacing: 0;
+      }
+
+      .empty p,
+      .card p {
+        margin: 0;
+        color: var(--muted);
+        line-height: 1.5;
+      }
+
+      .card {
+        padding: 22px;
+      }
+
+      .card-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 14px;
+      }
+
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        min-height: 28px;
+        border-radius: 999px;
+        padding: 6px 10px;
+        background: rgba(8, 127, 115, 0.1);
+        color: var(--accent-strong);
+        font-size: 12px;
+        font-weight: 900;
+        white-space: nowrap;
+      }
+
+      .status-pill {
+        display: inline-flex;
+        align-items: center;
+        min-height: 30px;
+        border-radius: 999px;
+        padding: 7px 11px;
+        background: #eef9f4;
+        color: var(--accent-strong);
+        font-size: 12px;
+        font-weight: 900;
+      }
+
+      .status-pill.warn {
+        background: var(--warn-bg);
+        color: var(--warn);
+      }
+
+      .summary-card {
+        border-left: 0;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .summary-card::before {
+        content: "";
+        position: absolute;
+        inset: 0 0 auto;
+        height: 5px;
+        background: linear-gradient(90deg, var(--accent), var(--lime), var(--blue));
+      }
+
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+        margin-top: 18px;
+      }
+
+      .stat {
+        border: 1px solid rgba(217, 224, 217, 0.9);
+        border-radius: 8px;
+        padding: 15px;
+        background: linear-gradient(180deg, rgba(251, 252, 249, 0.98), rgba(245, 248, 242, 0.88));
+        box-shadow: var(--soft-shadow);
+      }
+
+      .stat span {
+        display: block;
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 800;
+      }
+
+      .stat strong {
+        display: block;
+        margin-top: 5px;
+        font-size: 21px;
+      }
+
+      .day {
+        border-top: 1px solid rgba(217, 224, 217, 0.9);
+        padding: 18px 0;
+      }
+
+      .day:first-of-type {
+        border-top: 0;
+      }
+
+      .day h3 {
+        margin: 0 0 10px;
+        font-size: 17px;
+      }
+
+      .schedule {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+      }
+
+      .slot {
+        border: 1px solid rgba(217, 224, 217, 0.9);
+        border-radius: 8px;
+        padding: 12px;
+        background: rgba(251, 252, 249, 0.86);
+      }
+
+      .slot strong {
+        display: block;
+        margin-bottom: 8px;
+        color: var(--accent-strong);
+        font-size: 13px;
+      }
+
+      .location-note {
+        display: block;
+        margin-top: 10px;
+        border-radius: 8px;
+        background: rgba(8, 127, 115, 0.08);
+        color: var(--accent-strong);
+        padding: 8px 9px;
+        font-size: 12px;
+        font-weight: 800;
+        line-height: 1.35;
+      }
+
+      ul {
+        margin: 0;
+        padding-left: 18px;
+      }
+
+      li {
+        margin: 5px 0;
+        color: #3f463f;
+        line-height: 1.45;
+      }
+
+      .clean-list {
+        display: grid;
+        gap: 9px;
+        padding: 0;
+        list-style: none;
+      }
+
+      .clean-list li {
+        margin: 0;
+        border: 1px solid rgba(217, 224, 217, 0.78);
+        border-radius: 8px;
+        background: rgba(251, 252, 249, 0.72);
+        padding: 10px 11px;
+      }
+
+      .two-col {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+      }
+
+      .alert {
+        display: none;
+        margin-top: 14px;
+        border: 1px solid #f0b48c;
+        border-radius: 8px;
+        background: var(--warn-bg);
+        color: var(--warn);
+        padding: 12px;
+        font-size: 14px;
+        line-height: 1.4;
+      }
+
+      .alert.show {
+        display: block;
+      }
+
+      .map-card {
+        padding: 0;
+        overflow: hidden;
+      }
+
+      .map-card .card-head {
+        margin: 0;
+        padding: 22px 22px 12px;
+      }
+
+      #trip-map {
+        width: 100%;
+        height: 420px;
+        border-top: 1px solid rgba(217, 224, 217, 0.9);
+        background: #e8eee9;
+      }
+
+      .leaflet-container {
+        font: inherit;
+      }
+
+      @media (max-width: 920px) {
+        main,
+        .two-col {
+          grid-template-columns: 1fr;
+        }
+
+        form {
+          position: static;
+        }
+      }
+
+      @media (max-width: 620px) {
+        .topbar,
+        .grid-2,
+        .stats,
+        .schedule {
+          grid-template-columns: 1fr;
+        }
+
+        .topbar {
+          align-items: flex-start;
+          flex-direction: column;
+        }
+
+        h1 {
+          font-size: 34px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="topbar">
+        <div class="brand">
+          <div class="mark">TA</div>
+          <span>Travel Agent</span>
+        </div>
+        <a class="docs-link" href="/docs">Ver API tecnica</a>
+      </div>
+    </header>
+
+    <main>
+      <section>
+        <div class="intro">
+          <h1>Planifica tu viaje en minutos.</h1>
+          <p>Completa los datos clave y el agente preparara un itinerario con presupuesto, clima, transporte y checklist.</p>
+        </div>
+
+        <div class="destination-hero" id="destination-hero" aria-hidden="true"></div>
+
+        <form class="panel" id="trip-form">
+          <div class="grid-2">
+            <div class="field">
+              <label for="destino">Destino</label>
+              <input id="destino" name="destino" value="Roma" required />
+            </div>
+            <div class="field">
+              <label for="ciudad_origen">Ciudad de origen</label>
+              <input id="ciudad_origen" name="ciudad_origen" value="Madrid" required />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="fechas">Fechas</label>
+            <input id="fechas" name="fechas" value="10-15 julio" required />
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="presupuesto">Presupuesto total</label>
+              <input id="presupuesto" name="presupuesto" type="number" min="1" step="1" value="800" required />
+            </div>
+            <div class="field">
+              <label for="numero_personas">Personas</label>
+              <input id="numero_personas" name="numero_personas" type="number" min="1" step="1" value="2" required />
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Intereses</label>
+            <div class="chips">
+              <label class="chip"><input type="checkbox" name="intereses" value="historia" checked /><span>Historia</span></label>
+              <label class="chip"><input type="checkbox" name="intereses" value="comida" checked /><span>Comida</span></label>
+              <label class="chip"><input type="checkbox" name="intereses" value="arte" /><span>Arte</span></label>
+              <label class="chip"><input type="checkbox" name="intereses" value="naturaleza" /><span>Naturaleza</span></label>
+              <label class="chip"><input type="checkbox" name="intereses" value="arquitectura" /><span>Arquitectura</span></label>
+              <label class="chip"><input type="checkbox" name="intereses" value="museos" /><span>Museos</span></label>
+              <label class="chip"><input type="checkbox" name="intereses" value="vida nocturna" /><span>Vida nocturna</span></label>
+              <label class="chip"><input type="checkbox" name="intereses" value="compras" /><span>Compras</span></label>
+              <label class="chip"><input type="checkbox" name="intereses" value="familia" /><span>Familia</span></label>
+              <label class="chip"><input type="checkbox" name="intereses" value="romantico" /><span>Romantico</span></label>
+              <label class="chip"><input type="checkbox" name="intereses" value="aventura" /><span>Aventura</span></label>
+              <label class="chip"><input type="checkbox" name="intereses" value="relax" /><span>Relax</span></label>
+              <label class="chip"><input type="checkbox" name="intereses" value="lujo" /><span>Lujo</span></label>
+              <label class="chip"><input type="checkbox" name="intereses" value="local" /><span>Local</span></label>
+              <label class="chip"><input type="checkbox" name="intereses" value="fotografia" /><span>Fotografia</span></label>
+              <label class="chip"><input type="checkbox" name="intereses" value="religion" /><span>Religion</span></label>
+              <label class="chip"><input type="checkbox" name="intereses" value="playa" /><span>Playa</span></label>
+              <label class="chip"><input type="checkbox" name="intereses" value="musica" /><span>Musica</span></label>
+              <label class="chip"><input type="checkbox" name="intereses" value="deporte" /><span>Deporte</span></label>
+              <label class="chip"><input type="checkbox" name="intereses" value="cafe" /><span>Cafe</span></label>
+              <label class="chip"><input type="checkbox" name="intereses" value="gastronomia premium" /><span>Gastro premium</span></label>
+              <label class="chip"><input type="checkbox" name="intereses" value="gratis" /><span>Gratis</span></label>
+            </div>
+          </div>
+
+          <button id="submit-button" type="submit">Generar plan de viaje</button>
+          <div class="alert" id="error-box"></div>
+        </form>
+      </section>
+
+      <section class="results" id="results">
+        <div class="panel empty">
+          <div>
+            <h2>Tu plan aparecera aqui</h2>
+            <p>El formulario ya tiene un ejemplo listo. Pulsa el boton para generar el primer itinerario.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      const form = document.querySelector("#trip-form");
+      const results = document.querySelector("#results");
+      const errorBox = document.querySelector("#error-box");
+      const submitButton = document.querySelector("#submit-button");
+      const API_BASE = window.location.protocol === "file:" ? "http://127.0.0.1:8000" : "";
+      let tripMap = null;
+
+      function money(value) {
+        return new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" }).format(value);
+      }
+
+      function list(items) {
+        return `<ul>${items.map((item) => `<li>${item}</li>`).join("")}</ul>`;
+      }
+
+      function cleanList(items) {
+        return `<ul class="clean-list">${items.map((item) => `<li>${item}</li>`).join("")}</ul>`;
+      }
+
+      function normalizePlaceName(value) {
+        return value
+          .replace(/^(Visita a|Recorrido por|Paseo por)\s+/i, "")
+          .replace(/\s*\([^)]*\)/g, "")
+          .trim()
+          .toLowerCase();
+      }
+
+      function findLocationForItems(items, pins) {
+        const cleanItems = items.map(normalizePlaceName).filter(Boolean);
+        const matches = [];
+        (pins || []).forEach((pin) => {
+          const pinName = pin.nombre.toLowerCase();
+          cleanItems.forEach((item) => {
+            if (item === pinName) {
+              matches.push({ pin, score: 1000 + pinName.length });
+            } else if (item.includes(pinName) || pinName.includes(item)) {
+              matches.push({ pin, score: pinName.length });
+            }
+          });
+        });
+        matches.sort((a, b) => b.score - a.score);
+        return matches[0]?.pin;
+      }
+
+      function slot(title, items, pins) {
+        const pin = findLocationForItems(items, pins);
+        const location = pin
+          ? `<span class="location-note">Ubicacion: ${pin.descripcion}</span>`
+          : "";
+        return `<div class="slot"><strong>${title}</strong>${list(items)}${location}</div>`;
+      }
+
+      function setDestinationImage(plan) {
+        if (!plan.imagen_destino || !plan.imagen_destino.url) {
+          document.body.classList.remove("has-destination-image");
+          document.body.style.removeProperty("--destination-image");
+          return;
+        }
+
+        document.body.style.setProperty("--destination-image", `url("${plan.imagen_destino.url}")`);
+        document.body.classList.add("has-destination-image");
+      }
+
+      function renderMap(pins, attempts = 0) {
+        if (!pins || pins.length === 0) {
+          return;
+        }
+
+        if (!window.L) {
+          if (attempts < 20) {
+            setTimeout(() => renderMap(pins, attempts + 1), 150);
+          }
+          return;
+        }
+
+        if (tripMap) {
+          tripMap.remove();
+          tripMap = null;
+        }
+
+        tripMap = L.map("trip-map", {
+          scrollWheelZoom: false,
+        });
+
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          maxZoom: 19,
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+        }).addTo(tripMap);
+
+        const bounds = [];
+        pins.forEach((pin) => {
+          const coords = [pin.latitud, pin.longitud];
+          bounds.push(coords);
+          L.marker(coords)
+            .addTo(tripMap)
+            .bindPopup(`<strong>${pin.nombre}</strong><br>${pin.descripcion}`);
+        });
+
+        if (bounds.length === 1) {
+          tripMap.setView(bounds[0], 13);
+        } else {
+          tripMap.fitBounds(bounds, { padding: [30, 30] });
+        }
+      }
+
+      function renderPlan(plan) {
+        const budget = plan.presupuesto_estimado;
+        const status = budget.dentro_presupuesto ? "Dentro del presupuesto" : "Supera el presupuesto";
+        const statusClass = budget.dentro_presupuesto ? "" : " warn";
+        const pins = plan.mapa_pins || [];
+        setDestinationImage(plan);
+
+        results.innerHTML = `
+          <article class="panel card summary-card">
+            <div class="card-head">
+              <div>
+                <span class="eyebrow">Plan inteligente</span>
+                <h2>${plan.resumen_viaje}</h2>
+              </div>
+              <span class="status-pill${statusClass}">${status}</span>
+            </div>
+            <p>${plan.clima_estimado.condicion}. ${plan.clima_estimado.recomendacion}</p>
+            <div class="stats">
+              <div class="stat"><span>Total estimado</span><strong>${money(budget.total_estimado)}</strong></div>
+              <div class="stat"><span>Por persona</span><strong>${money(budget.por_persona)}</strong></div>
+              <div class="stat"><span>Clima medio</span><strong>${plan.clima_estimado.temperatura_media_c} °C</strong></div>
+            </div>
+          </article>
+
+          <article class="panel card">
+            <div class="card-head">
+              <h2>Itinerario dia por dia</h2>
+              <span class="eyebrow">${plan.itinerario_dia_por_dia.length} dias</span>
+            </div>
+            ${plan.itinerario_dia_por_dia
+              .map(
+                (day) => `
+                  <section class="day">
+                    <h3>${day.titulo}</h3>
+                    <div class="schedule">
+                      ${slot("Manana", day.manana, pins)}
+                      ${slot("Tarde", day.tarde, pins)}
+                      ${slot("Noche", day.noche, pins)}
+                    </div>
+                  </section>
+                `
+              )
+              .join("")}
+          </article>
+
+          <article class="panel card map-card">
+            <div class="card-head">
+              <div>
+                <span class="eyebrow">OpenStreetMap</span>
+                <h2>Mapa del viaje</h2>
+              </div>
+              <span class="status-pill">${(plan.mapa_pins || []).length} pins</span>
+            </div>
+            <div id="trip-map"></div>
+          </article>
+
+          <div class="two-col">
+            <article class="panel card">
+              <h2>Presupuesto</h2>
+              ${cleanList(Object.entries(budget.desglose).map(([key, value]) => `${key.replace("_", " ")}: ${money(value)}`))}
+            </article>
+            <article class="panel card">
+              <h2>Transporte</h2>
+              ${cleanList(plan.transporte.map((item) => `${item.tipo}: ${money(item.coste_estimado)} · ${item.duracion_estimada}. ${item.notas}`))}
+            </article>
+          </div>
+
+          <div class="two-col">
+            <article class="panel card">
+              <h2>Recomendaciones</h2>
+              ${cleanList(plan.recomendaciones)}
+            </article>
+            <article class="panel card">
+              <h2>Checklist</h2>
+              ${cleanList(plan.checklist)}
+            </article>
+          </div>
+
+          <article class="panel card">
+            <h2>Fuentes usadas</h2>
+            ${cleanList(plan.fuentes || [])}
+          </article>
+        `;
+
+        setTimeout(() => renderMap(plan.mapa_pins || []), 0);
+      }
+
+      function collectPayload() {
+        const data = new FormData(form);
+        return {
+          destino: data.get("destino"),
+          ciudad_origen: data.get("ciudad_origen"),
+          fechas: data.get("fechas"),
+          presupuesto: Number(data.get("presupuesto")),
+          intereses: data.getAll("intereses"),
+          numero_personas: Number(data.get("numero_personas")),
+        };
+      }
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        errorBox.classList.remove("show");
+        submitButton.disabled = true;
+        submitButton.textContent = "Generando plan...";
+
+        try {
+          const response = await fetch(`${API_BASE}/plan-trip`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(collectPayload()),
+          });
+
+          if (!response.ok) {
+            throw new Error("Revisa destino, presupuesto y numero de personas.");
+          }
+
+          renderPlan(await response.json());
+        } catch (error) {
+          errorBox.textContent = error.message;
+          errorBox.classList.add("show");
+        } finally {
+          submitButton.disabled = false;
+          submitButton.textContent = "Generar plan de viaje";
+        }
+      });
+    </script>
+  </body>
+</html>
